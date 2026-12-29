@@ -181,8 +181,21 @@ def test_prefer_seated_and_long_idle_stand() -> None:
         w.snap.work_state = "idle"
 
         # Recent activity -> seated on starlight cloud cushion (coding)
+        w._mark_active()
         w._last_active_ts = time.monotonic() - 20.0
         assert w._current_pose() == "coding", f"Expected seated coding, got {w._current_pose()}"
+
+        # Idle rotation toggles gently between cloud cushion (coding) and cat pillow (sleepy)
+        assert w._rotate_seated_pose() == "sleepy"
+        assert w._current_pose() == "sleepy", f"Expected rotated seated sleepy, got {w._current_pose()}"
+        assert w._rotate_seated_pose() == "coding"
+        assert w._current_pose() == "coding", f"Expected rotated back to coding, got {w._current_pose()}"
+
+        # Active working state stays seated on coding cushion even if rotation was sleepy
+        w._rotate_seated_pose()
+        w.snap.work_state = "coding"
+        assert w._current_pose() == "coding", f"Expected coding while working, got {w._current_pose()}"
+        w.snap.work_state = "idle"
 
         # DND / sleepy during short idle -> curled side-sitting hugging cat pillow (sleepy)
         w.cfg["dnd_mode"] = True
@@ -196,7 +209,46 @@ def test_prefer_seated_and_long_idle_stand() -> None:
         # Activity resets right back to seated
         w._mark_active()
         assert w._current_pose() == "coding", f"Expected back to seated coding after activity, got {w._current_pose()}"
-        print("[PASS] Default seated pose + long-idle stand-up + activity reset")
+        print("[PASS] Default seated dual-pose rotation + long-idle stand-up + activity reset")
+    finally:
+        w.deleteLater()
+        app.processEvents()
+
+
+def test_click_only_bubble_mode() -> None:
+    from PySide6.QtWidgets import QApplication
+    from pet_app.widget import StarlightPetWidget
+
+    app = QApplication.instance() or QApplication([])
+    w = StarlightPetWidget(self_test_mode=True)
+    try:
+        w.cfg["auto_bubble"] = False
+        w.bubble_visible = False
+        w._bubble_auto_reopen_prev = False
+        w.override_message = None
+        w._poke_times.clear()
+
+        # Passive/background message must NOT pop up the left bubble
+        w.show_temp_message("✦ 背景提醒", "不应自动弹出", duration=5.0, pose="happy")
+        assert w.bubble_visible is False, "Passive message opened bubble in click-only mode"
+
+        # Explicit user action with force=True opens temporarily and remembers hidden state
+        w.show_temp_message("✦ 主动反馈", "临时显示", duration=0.01, force=True)
+        assert w.bubble_visible is True and w._bubble_auto_reopen_prev is False
+        w.override_until = time.monotonic() - 1.0
+        w._on_anim_tick()
+        assert w.bubble_visible is False, "Forced temp message should auto-hide back to idle"
+
+        # First click on pet opens left HUD bubble directly
+        w._poke_times.clear()
+        w._on_pat_pet()
+        assert w.bubble_visible is True and w.override_message is None
+
+        # Second click on pet hides left HUD bubble back to clean idle
+        w._poke_times.clear()
+        w._on_pat_pet()
+        assert w.bubble_visible is False
+        print("[PASS] Click-only left bubble mode (hidden on idle, click toggles)")
     finally:
         w.deleteLater()
         app.processEvents()
@@ -213,6 +265,7 @@ def main() -> int:
     test_hook_script_contract()
     test_plugin_manifests()
     test_prefer_seated_and_long_idle_stand()
+    test_click_only_bubble_mode()
     print("\nALL V2.0 TESTS PASSED!")
     return 0
 

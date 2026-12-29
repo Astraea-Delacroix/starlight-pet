@@ -171,6 +171,7 @@
         <option value="900">15 分钟</option>
       </select>
     </div>
+    <div class="row"><label><input id="autoBubble" type="checkbox" onchange="saveCfg({auto_bubble:this.checked})" /> 💬 自动弹出左侧气泡（不勾则仅点击出现）</label></div>
     <div class="row"><label><input id="preferSeated" type="checkbox" onchange="saveCfg({prefer_seated:this.checked})" /> 🪑 自动保持坐姿（久闲才站）</label></div>
     <div class="row"><label><input id="autoLaunch" type="checkbox" onchange="saveCfg({auto_launch_with_antigravity:this.checked})" /> ✨ 点开 Antigravity 自动出现</label></div>
     <div class="row"><label><input id="starAura" type="checkbox" onchange="saveCfg({star_aura:this.checked})" /> 反重力星轨底座光环</label></div>
@@ -235,6 +236,7 @@
           updLbl('volVal', Math.round((c.sound_volume ?? 0.28)*100)+'%');
           document.getElementById('budgetM').value = Math.round((c.daily_token_budget ?? 30000000)/1e6);
           document.getElementById('idleStandSec').value = String(c.idle_stand_after_sec ?? 300);
+          document.getElementById('autoBubble').checked = Boolean(c.auto_bubble);
           document.getElementById('preferSeated').checked = c.prefer_seated !== false;
           document.getElementById('autoLaunch').checked = c.auto_launch_with_antigravity !== false;
           document.getElementById('starAura').checked = c.star_aura !== false;

@@ -57,7 +57,7 @@ const DEFAULT_CFG = {
   always_on_top_global: false,
   sound_enabled: true,
   sound_volume: 0.28,
-  auto_bubble: true,
+  auto_bubble: false,
   dnd_mode: false,
   manual_stopped: false,
   daily_token_budget: 30000000,

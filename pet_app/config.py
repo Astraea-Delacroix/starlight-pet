@@ -40,7 +40,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "always_on_top_global": False,
     "sound_enabled": True,
     "sound_volume": 0.28,
-    "auto_bubble": True,
+    "auto_bubble": False,
     "dnd_mode": False,
     "manual_stopped": False,
     "daily_token_budget": 30_000_000,

@@ -464,8 +464,8 @@ class StarlightPetWidget(QWidget):
 
         # Bubble / interaction state
         self.bubble_page: int = int(self.cfg.get("bubble_page", 0)) % NUM_PAGES
-        self.bubble_visible: bool = True
-        self._bubble_auto_reopen_prev: bool = True
+        self.bubble_visible: bool = True if self_test_mode else bool(self.cfg.get("auto_bubble", False))
+        self._bubble_auto_reopen_prev: bool = self.bubble_visible
         self.override_message: str | None = None
         self.override_title: str | None = None
         self.override_until: float = 0.0
@@ -478,6 +478,8 @@ class StarlightPetWidget(QWidget):
 
         # Idle micro-action & lifecycle tracking
         self._next_idle_action_at: float = time.monotonic() + random.uniform(32.0, 52.0)
+        self._seated_pose_name: str = "coding"
+        self._next_seated_switch_at: float = time.monotonic() + random.uniform(28.0, 45.0)
         self._last_active_ts: float = time.monotonic()
         self._last_seen_hook_ts: float = float(self.snap.last_hook_ts or 0.0)
         self._stood_up_from_idle: bool = False
@@ -573,7 +575,8 @@ class StarlightPetWidget(QWidget):
             self._poll_timer.start()
             self._track_timer.start()
             self._reposition_to_anchor(force=True)
-            self.show_temp_message("✦ 星月上线啦", self.dialogue.greeting(), duration=5.5, pose="happy")
+            if self.cfg.get("auto_bubble", False):
+                self.show_temp_message("✦ 星月上线啦", self.dialogue.greeting(), duration=5.5, pose="happy")
 
     def _get_mtime(self, path) -> float:
         try:
@@ -696,8 +699,20 @@ class StarlightPetWidget(QWidget):
             self.raise_()
 
     def _mark_active(self) -> None:
-        self._last_active_ts = time.monotonic()
+        now = time.monotonic()
+        self._last_active_ts = now
         self._stood_up_from_idle = False
+        self._seated_pose_name = "coding"
+        self._next_seated_switch_at = now + random.uniform(28.0, 45.0)
+
+    def _rotate_seated_pose(self, now: float | None = None) -> str:
+        t = time.monotonic() if now is None else now
+        self._seated_pose_name = "sleepy" if self._seated_pose_name == "coding" else "coding"
+        self._next_seated_switch_at = t + random.uniform(28.0, 45.0)
+        self._squash_y = 0.93
+        self._squash_v = 1.1
+        self.update()
+        return self._seated_pose_name
 
     def _idle_duration(self) -> float:
         return max(0.0, time.monotonic() - self._last_active_ts)
@@ -709,7 +724,9 @@ class StarlightPetWidget(QWidget):
     def _seated_pose(self) -> str:
         if self.cfg.get("dnd_mode", False) or self.snap.work_state == "sleepy":
             return "sleepy"
-        return "coding"
+        if self.snap.work_state in ("thinking", "coding"):
+            return "coding"
+        return self._seated_pose_name if self._seated_pose_name in self.sprites else "coding"
 
     def _current_pose(self) -> str:
         pinned = str(self.cfg.get("pinned_pose", ""))
@@ -754,7 +771,20 @@ class StarlightPetWidget(QWidget):
                 )
             )
 
-    def show_temp_message(self, title: str, text: str, duration: float = 5.0, pose: str | None = None) -> None:
+    def show_temp_message(
+        self,
+        title: str,
+        text: str,
+        duration: float = 5.0,
+        pose: str | None = None,
+        force: bool = False,
+    ) -> None:
+        if not force and not self.cfg.get("auto_bubble", False) and not self.bubble_visible:
+            if pose:
+                self.override_pose = pose
+                self.override_pose_until = time.monotonic() + min(duration, 4.5)
+                self.update()
+            return
         now = time.monotonic()
         self.override_title = title
         self.override_message = text
@@ -798,7 +828,7 @@ class StarlightPetWidget(QWidget):
                         self._last_teaser_sound = time.monotonic()
                         self.sound.play("purr")
                         self.spawn_particles(6, kind="star")
-                        self.show_temp_message("🪶 扑抓成功", self.dialogue.teaser_catch(), duration=3.0, pose="happy")
+                        self.show_temp_message("🪶 扑抓成功", self.dialogue.teaser_catch(), duration=3.0, pose="happy", force=True)
                 else:
                     self._teaser_hop_y *= 0.84
             else:
@@ -854,6 +884,20 @@ class StarlightPetWidget(QWidget):
             not self.self_test_mode
             and prefer_seated
             and not self.cfg.get("pinned_pose")
+            and not self.override_pose
+            and not self._teaser_mode
+            and not self.cfg.get("dnd_mode", False)
+            and self.snap.work_state == "idle"
+            and not self._is_long_idle()
+            and not self._stood_up_from_idle
+            and now >= self._next_seated_switch_at
+        ):
+            self._rotate_seated_pose(now)
+
+        if (
+            not self.self_test_mode
+            and prefer_seated
+            and not self.cfg.get("pinned_pose")
             and not self._teaser_mode
             and is_calm_idle
             and self._is_long_idle()
@@ -886,7 +930,7 @@ class StarlightPetWidget(QWidget):
             if not self.cfg.get("dnd_mode", False):
                 self.sound.play("chime")
             self.spawn_particles(12, kind="star")
-            self.show_temp_message("🍅 倒计时到啦", f"「{label}」完成啦～站起来喝口水、活动下肩颈吧。", duration=10.0, pose="happy")
+            self.show_temp_message("🍅 倒计时到啦", f"「{label}」完成啦～站起来喝口水、活动下肩颈吧。", duration=10.0, pose="happy", force=True)
 
         self.update()
 
@@ -926,7 +970,7 @@ class StarlightPetWidget(QWidget):
             if not self.cfg.get("dnd_mode", False):
                 self.sound.play("chime")
             self.spawn_particles(10, kind="star")
-            self.show_temp_message("⏰ 待办时间到！", f"记得：「{first_txt}」哦～", duration=10.0, pose="alert")
+            self.show_temp_message("⏰ 待办时间到！", f"记得：「{first_txt}」哦～", duration=10.0, pose="alert", force=True)
             if self._todo_popup.isVisible():
                 self._todo_popup.refresh_list()
 
@@ -961,7 +1005,7 @@ class StarlightPetWidget(QWidget):
             lvl_up, lvl, title = self.pet_state.record_turn()
             self._last_state_mtime = self._get_mtime(PET_STATE_PATH)
             total_turn = self.snap.turn_in + self.snap.turn_cache + self.snap.turn_out
-            if not self.cfg.get("dnd_mode", False) and self.cfg.get("auto_bubble", True):
+            if not self.cfg.get("dnd_mode", False) and self.cfg.get("auto_bubble", False):
                 self.sound.play("chime")
                 self.spawn_particles(12 if lvl_up else 9, kind="star")
                 extra = f"\n🎉 羁绊升级：Lv.{lvl} {title}！" if lvl_up else "  (+5 好感度)"
@@ -993,7 +1037,7 @@ class StarlightPetWidget(QWidget):
         bucket = 90 if self.snap.ctx_pct >= 90.0 else (75 if self.snap.ctx_pct >= 75.0 else 0)
         if bucket > self._last_compact_bucket:
             self._last_compact_bucket = bucket
-            if not self.cfg.get("dnd_mode", False) and self.cfg.get("auto_bubble", True):
+            if not self.cfg.get("dnd_mode", False) and self.cfg.get("auto_bubble", False):
                 self.show_temp_message("✦ 记忆槽提醒", self.dialogue.compact_alert(self.snap.ctx_pct), duration=7.5, pose="alert")
         elif bucket < self._last_compact_bucket:
             self._last_compact_bucket = bucket
@@ -1001,6 +1045,7 @@ class StarlightPetWidget(QWidget):
         if (
             self.cfg.get("break_reminder", True)
             and not self.cfg.get("dnd_mode", False)
+            and self.cfg.get("auto_bubble", False)
             and (now_m - self._last_break_prompt_at) >= 3600.0
             and (now_m - self._session_active_start) >= 3600.0
         ):
@@ -1011,7 +1056,7 @@ class StarlightPetWidget(QWidget):
         interval = max(45.0, float(self.cfg.get("chatter_interval_sec", 110)))
         if (
             not self.cfg.get("dnd_mode", False)
-            and self.cfg.get("auto_bubble", True)
+            and self.cfg.get("auto_bubble", False)
             and not self.override_message
             and self.snap.work_state == "idle"
             and now_m - self._last_chatter_at >= interval
@@ -1745,7 +1790,7 @@ class StarlightPetWidget(QWidget):
         if on_pet:
             if self._teaser_mode:
                 self._teaser_mode = False
-                self.show_temp_message("🪶 收起逗猫棒", "玩得好开心呀～继续陪你工作咯。", duration=3.0, pose="happy")
+                self.show_temp_message("🪶 收起逗猫棒", "玩得好开心呀～继续陪你工作咯。", duration=3.0, pose="happy", force=True)
             else:
                 self._on_pat_pet()
         elif on_bubble:
@@ -1802,7 +1847,7 @@ class StarlightPetWidget(QWidget):
         self._teaser_mode = not self._teaser_mode
         self.sound.play("pop")
         if self._teaser_mode:
-            self.show_temp_message("🪶 逗猫棒模式", "在姐姐身边晃晃鼠标试试看，再点我一次收起～", duration=4.0, pose="happy")
+            self.show_temp_message("🪶 逗猫棒模式", "在姐姐身边晃晃鼠标试试看，再点我一次收起～", duration=4.0, pose="happy", force=True)
         self.update()
 
     def _on_feed_snack(self, food_id: str) -> None:
@@ -1815,7 +1860,7 @@ class StarlightPetWidget(QWidget):
             self.sound.play(item["sound"])
         self.spawn_particles(14 if item["id"] == "star_candy" else 10, kind=item["particle"])
         extra = f"\n🎉 羁绊升级：Lv.{lvl} {title}！" if lvl_up else ""
-        self.show_temp_message(f"{item['emoji']} {item['name']}", line + extra, duration=4.8, pose=item["pose"])
+        self.show_temp_message(f"{item['emoji']} {item['name']}", line + extra, duration=4.8, pose=item["pose"], force=True)
 
     def _on_todo_event(self, kind: str) -> None:
         self._mark_active()
@@ -1826,10 +1871,10 @@ class StarlightPetWidget(QWidget):
             self.sound.play("chime")
             self.spawn_particles(10, kind="star")
             extra = f"\n🎉 羁绊升级：Lv.{lvl} {title}！" if lvl_up else ""
-            self.show_temp_message("✦ 待办完成！", self.dialogue.todo_done() + extra, duration=4.2, pose="happy")
+            self.show_temp_message("✦ 待办完成！", self.dialogue.todo_done() + extra, duration=4.2, pose="happy", force=True)
         elif kind == "added_timer":
             self.sound.play("pop")
-            self.show_temp_message("⏰ 倒计时已挂起", "到点姐姐会举星牌提醒你的哦～", duration=3.2, pose="alert")
+            self.show_temp_message("⏰ 倒计时已挂起", "到点姐姐会举星牌提醒你的哦～", duration=3.2, pose="alert", force=True)
         elif kind == "added":
             self.sound.play("pop")
 
@@ -1839,7 +1884,7 @@ class StarlightPetWidget(QWidget):
         if mode == "free_desktop":
             self.cfg = save_config({"free_x": self.x(), "free_y": self.y()})
             self._last_cfg_mtime = self._get_mtime(CONFIG_PATH)
-            self.show_temp_message("✦ 位置已保存", "记住这个桌面位置啦～", duration=3.0, pose="happy")
+            self.show_temp_message("✦ 位置已保存", "记住这个桌面位置啦～", duration=3.0, pose="happy", force=True)
             return
         bounds = self.tracker.find_antigravity_window(ignore_hwnds=(int(self.winId()),))
         if bounds is None:
@@ -1854,7 +1899,7 @@ class StarlightPetWidget(QWidget):
         })
         self._last_cfg_mtime = self._get_mtime(CONFIG_PATH)
         self._mirrored = self._compute_mirrored()
-        self.show_temp_message("✦ 已记住位置", MOVED_POS_LINE, duration=3.2, pose="happy")
+        self.show_temp_message("✦ 已记住位置", MOVED_POS_LINE, duration=3.2, pose="happy", force=True)
 
     def _on_pat_pet(self) -> None:
         self._mark_active()
@@ -1866,6 +1911,33 @@ class StarlightPetWidget(QWidget):
         lvl_up, lvl, title = self.pet_state.record_pat()
         self._last_state_mtime = self._get_mtime(PET_STATE_PATH)
         extra = f"\n🎉 羁绊升级：Lv.{lvl} {title}！" if lvl_up else ""
+
+        # Click-only mode (default): clicking the pet cleanly toggles the left HUD bubble
+        if not self.cfg.get("auto_bubble", False):
+            if len(self._poke_times) >= 3:
+                self._poke_times.clear()
+                self.sound.play("purr")
+                self.spawn_particles(12, kind="heart")
+                self.bubble_visible = True
+                self._bubble_auto_reopen_prev = True
+                self.show_temp_message("✦ 连戳彩蛋！", self.dialogue.poke_combo() + extra, duration=4.2, pose="alert", force=True)
+                return
+            self.sound.play("pop")
+            self.spawn_particles(6, kind="heart")
+            if self.bubble_visible:
+                self.bubble_visible = False
+                self._bubble_auto_reopen_prev = False
+                self.override_message = None
+                self.override_title = None
+            else:
+                self.bubble_visible = True
+                self._bubble_auto_reopen_prev = True
+                self.override_message = None
+                self.override_title = None
+                self.override_pose = "happy"
+                self.override_pose_until = now + 2.2
+            self.update()
+            return
 
         if len(self._poke_times) >= 3:
             self._poke_times.clear()
@@ -1998,6 +2070,7 @@ class StarlightPetWidget(QWidget):
         menu.addSeparator()
 
         for key, label in (
+            ("auto_bubble", "自动弹出左侧数据气泡"),
             ("star_aura", "反重力星轨底座光环"),
             ("prefer_seated", "🪑 自动保持坐姿（久闲才站）"),
             ("break_reminder", "60分钟久坐护眼提醒"),
@@ -2047,7 +2120,7 @@ class StarlightPetWidget(QWidget):
         self._last_cfg_mtime = self._get_mtime(CONFIG_PATH)
         self._reposition_to_anchor(force=True)
         self.spawn_particles(8, kind="star")
-        self.show_temp_message("✦ 位置已复位", RESET_POS_LINE, duration=3.5, pose="happy")
+        self.show_temp_message("✦ 位置已复位", RESET_POS_LINE, duration=3.5, pose="happy", force=True)
 
     def _set_cfg_value(self, key: str, value: Any, reposition: bool = False) -> None:
         self.cfg = save_config({key: value})
@@ -2079,7 +2152,7 @@ class StarlightPetWidget(QWidget):
     def _toggle_autostart(self, enable: bool) -> None:
         ok = set_autostart_enabled(enable)
         msg = "已开启随 Windows 开机自启～" if (enable and ok) else ("已关闭开机自启～" if not enable else "注册表写入被系统阻止啦")
-        self.show_temp_message("🚀 开机自启", msg, duration=3.2)
+        self.show_temp_message("🚀 开机自启", msg, duration=3.2, force=True)
 
     def _set_scale(self, value: float) -> None:
         self.cfg = save_config({"scale": value})
@@ -2091,12 +2164,12 @@ class StarlightPetWidget(QWidget):
         self.pomodoro_end_ts = time.time() + mins * 60
         self.pomodoro_label = label
         self.sound.play("pop")
-        self.show_temp_message("🍅 专注开始", f"已开启「{label}」，到点姐姐会提醒你休息哦～", duration=4.0, pose="coding")
+        self.show_temp_message("🍅 专注开始", f"已开启「{label}」，到点姐姐会提醒你休息哦～", duration=4.0, pose="coding", force=True)
 
     def _cancel_pomodoro(self) -> None:
         self.pomodoro_end_ts = 0.0
         self.pomodoro_label = ""
-        self.show_temp_message("🍅 已取消", "倒计时已清空～", duration=2.5)
+        self.show_temp_message("🍅 已取消", "倒计时已清空～", duration=2.5, force=True)
 
     def _toggle_bubble(self) -> None:
         self.bubble_visible = not self.bubble_visible
