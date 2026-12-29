@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Starlight Pet · 星月桌宠控制台 v2.0</title>
+  <style>
+    :root {
+      --bg: #130F1F; --card: #1D172E; --border: rgba(216,184,250,0.24);
+      --text: #F2EEFA; --sub: #B8AED2; --primary: #C69BF8; --pink: #F4A9CE;
+      --gold: #F5C97B; --mint: #7DD9B8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; padding: 14px; background: var(--bg); color: var(--text); font-family: "Microsoft YaHei UI","Segoe UI",system-ui,sans-serif; font-size: 13px; }
+    .header { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+    .header img { width: 46px; height: 46px; border-radius: 14px; background: rgba(198,155,248,0.12); border: 1px solid var(--border); }
+    .header h1 { margin: 0; font-size: 15px; font-weight: 700; }
+    .badge { display: inline-block; margin-top: 4px; padding: 2px 8px; border-radius: 999px; font-size: 11px; background: rgba(125,217,184,0.16); color: var(--mint); border: 1px solid rgba(125,217,184,0.35); }
+    .badge.off { background: rgba(244,169,206,0.14); color: var(--pink); border-color: rgba(244,169,206,0.32); }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 13px; margin-bottom: 11px; }
+    .card h2 { margin: 0 0 9px 0; font-size: 13px; color: var(--primary); display: flex; justify-content: space-between; align-items: center; }
+    .btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+    .snacks { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-top: 8px; }
+    button { cursor: pointer; border-radius: 9px; border: 1px solid var(--border); background: rgba(198,155,248,0.14); color: var(--text); padding: 7px 9px; font-family: inherit; font-size: 12px; font-weight: 600; transition: all 0.14s ease; }
+    button:hover { background: rgba(198,155,248,0.28); border-color: var(--pink); }
+    button.primary { background: linear-gradient(135deg,#C69BF8,#F4A9CE); color: #180E29; border: none; }
+    .exp-track { height: 7px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; margin: 6px 0; }
+    .exp-fill { height: 100%; border-radius: 999px; background: linear-gradient(90deg,#C69BF8,#F4A9CE,#F5C97B); }
+    .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-bottom: 9px; }
+    .stat { background: rgba(19,15,31,0.55); border: 1px solid rgba(216,184,250,0.12); border-radius: 10px; padding: 7px 10px; }
+    .stat .label { font-size: 11px; color: var(--sub); }
+    .stat .value { font-size: 15px; font-weight: 700; margin-top: 2px; }
+    .bars { display: flex; align-items: flex-end; gap: 6px; height: 68px; padding-top: 6px; }
+    .bar-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; height: 100%; justify-content: flex-end; }
+    .bar { width: 100%; min-height: 4px; border-radius: 6px 6px 3px 3px; background: linear-gradient(180deg,#F5C97B,#F4A9CE,#C69BF8); }
+    .bar-lbl { font-size: 10px; color: var(--sub); }
+    .todo-input { display: flex; gap: 6px; margin-bottom: 8px; }
+    .todo-input input { flex: 1; background: #130F1F; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 6px 9px; font-family: inherit; font-size: 12px; }
+    .todo-row { display: flex; align-items: center; justify-content: space-between; background: rgba(19,15,31,0.5); border-radius: 8px; padding: 6px 8px; margin-bottom: 5px; font-size: 12px; }
+    .todo-row span { cursor: pointer; flex: 1; }
+    .todo-row span.done { color: #8479A1; text-decoration: line-through; }
+    .todo-del { background: transparent; border: none; color: #8D81B0; padding: 0 4px; font-size: 12px; }
+    .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .row:last-child { margin-bottom: 0; }
+    .row label { color: var(--text); font-size: 12px; }
+    input[type="range"] { width: 130px; accent-color: #C69BF8; }
+    select, input[type="number"] { background: #130F1F; color: var(--text); border: 1px solid var(--border); border-radius: 8px; padding: 4px 8px; font-family: inherit; font-size: 12px; }
+    .val { font-size: 11px; color: var(--gold); min-width: 42px; text-align: right; }
+    .toast { font-size: 11px; color: var(--mint); min-height: 15px; margin-top: 5px; }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <img src="/logo.png" alt="Starlight Pet" />
+    <div>
+      <h1>Starlight Pet · 星月桌宠 v2.0</h1>
+      <span id="runBadge" class="badge">检测中…</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>✦ 快捷控制</h2>
+    <div class="btns">
+      <button class="primary" onclick="post('/api/launch')">启动 / 唤醒</button>
+      <button onclick="post('/api/reset-pos')">复位右上角</button>
+      <button onclick="post('/api/stop')">休眠关闭</button>
+    </div>
+    <div id="toast" class="toast"></div>
+  </div>
+
+  <div class="card">
+    <h2>✦ 羁绊养成 & 远程投喂 <span id="bondLv" style="color:var(--gold);font-size:12px;">Lv.1</span></h2>
+    <div class="exp-track"><div id="expFill" class="exp-fill" style="width:10%"></div></div>
+    <div id="bondStats" style="font-size:11px;color:var(--sub);">好感 0 · 摸头 0 · 投喂 0 · 陪伴 0 轮</div>
+    <div class="snacks">
+      <button onclick="feed('macaron')">🍓 星莓马卡龙</button>
+      <button onclick="feed('coffee')">☕ 冰美式特调</button>
+      <button onclick="feed('dango')">🍡 桂花猫爪团子</button>
+      <button onclick="feed('star_candy')">💎 浓缩星糖</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>✦ 紫晶待办 & 倒计时 <button onclick="todoOp({action:'clear_done'})" style="font-size:10px;padding:2px 6px;">清已完成</button></h2>
+    <div class="todo-input">
+      <input id="todoText" placeholder="如：25m 写报告 或 修bug" onkeydown="if(event.key==='Enter')addTodo()" />
+      <button class="primary" onclick="addTodo()">＋</button>
+    </div>
+    <div id="todoList"></div>
+  </div>
+
+  <div class="card">
+    <h2>✦ 今日星月记账 <span id="todayDate" style="color:var(--sub);font-weight:400;font-size:11px;"></span></h2>
+    <div class="stats">
+      <div class="stat"><div class="label">今日总 Token</div><div id="todayTotal" class="value">-</div></div>
+      <div class="stat"><div class="label">对话轮数</div><div id="todayTurns" class="value" style="color:var(--pink);">-</div></div>
+      <div class="stat"><div class="label">等效 API 估值</div><div id="todayCost" class="value" style="color:var(--gold);">-</div></div>
+      <div class="stat"><div class="label">缓存节省</div><div id="todaySaved" class="value" style="color:var(--mint);">-</div></div>
+    </div>
+    <div class="bars" id="histBars"></div>
+  </div>
+
+  <div class="card">
+    <h2>✦ 动作点播预览</h2>
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;">
+      <button onclick="saveCfg({pinned_pose:''})">自动</button>
+      <button onclick="saveCfg({pinned_pose:'idle'})">指尖点星</button>
+      <button onclick="saveCfg({pinned_pose:'happy'})">开心招手</button>
+      <button onclick="saveCfg({pinned_pose:'thinking'})">托腮思考</button>
+      <button onclick="saveCfg({pinned_pose:'coding'})">云垫敲码</button>
+      <button onclick="saveCfg({pinned_pose:'sleepy'})">抱猫打盹</button>
+      <button onclick="saveCfg({pinned_pose:'alert'})">举星提醒</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>✦ 外观与陪伴设置</h2>
+    <div class="row">
+      <label>锚定模式</label>
+      <select id="anchorMode" onchange="saveCfg({anchor_mode:this.value})">
+        <option value="composer_top_right">对话框右上角</option>
+        <option value="window_bottom_right">窗口右下角</option>
+        <option value="free_desktop">桌面自由停靠</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>气泡展开方向</label>
+      <select id="bubbleSide" onchange="saveCfg({bubble_side:this.value})">
+        <option value="auto">自动（靠左镜像）</option>
+        <option value="left">固定朝左</option>
+        <option value="right">固定朝右</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>锦囊台词频道</label>
+      <select id="quoteTopic" onchange="saveCfg({quote_topic:this.value})">
+        <option value="all">全部混合</option>
+        <option value="companion">温柔陪伴</option>
+        <option value="fullstack">全栈技巧</option>
+        <option value="security">网安锦囊</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>缩放大小</label>
+      <input id="scale" type="range" min="0.65" max="1.45" step="0.05" oninput="updLbl('scaleVal',this.value+'x')" onchange="saveCfg({scale:Number(this.value)})" />
+      <span id="scaleVal" class="val">0.95x</span>
+    </div>
+    <div class="row">
+      <label>互动音量</label>
+      <input id="vol" type="range" min="0" max="1" step="0.05" oninput="updLbl('volVal',Math.round(this.value*100)+'%')" onchange="saveCfg({sound_volume:Number(this.value)})" />
+      <span id="volVal" class="val">28%</span>
+    </div>
+    <div class="row">
+      <label>每日预算 (M)</label>
+      <input id="budgetM" type="number" min="1" max="500" style="width:82px" onchange="saveCfg({daily_token_budget:Math.round(Number(this.value||30)*1000000)})" />
+    </div>
+    <div class="row">
+      <label>气泡透明度</label>
+      <select id="bubbleAlpha" onchange="saveCfg({bubble_alpha:Number(this.value)})">
+        <option value="0.78">清透 (78%)</option>
+        <option value="0.94">标准 (94%)</option>
+        <option value="0.99">浓紫 (99%)</option>
+      </select>
+    </div>
+    <div class="row">
+      <label>久闲站立阈值</label>
+      <select id="idleStandSec" onchange="saveCfg({idle_stand_after_sec:Number(this.value)})">
+        <option value="120">2 分钟</option>
+        <option value="300">5 分钟</option>
+        <option value="600">10 分钟</option>
+        <option value="900">15 分钟</option>
+      </select>
+    </div>
+    <div class="row"><label><input id="preferSeated" type="checkbox" onchange="saveCfg({prefer_seated:this.checked})" /> 🪑 自动保持坐姿（久闲才站）</label></div>
+    <div class="row"><label><input id="autoLaunch" type="checkbox" onchange="saveCfg({auto_launch_with_antigravity:this.checked})" /> ✨ 点开 Antigravity 自动出现</label></div>
+    <div class="row"><label><input id="starAura" type="checkbox" onchange="saveCfg({star_aura:this.checked})" /> 反重力星轨底座光环</label></div>
+    <div class="row"><label><input id="breakRem" type="checkbox" onchange="saveCfg({break_reminder:this.checked})" /> 60分钟久坐护眼提醒</label></div>
+    <div class="row"><label><input id="notifyDone" type="checkbox" onchange="saveCfg({notify_on_complete:this.checked})" /> 长任务后台完成通知</label></div>
+    <div class="row"><label><input id="autoExit" type="checkbox" onchange="saveCfg({auto_exit_with_antigravity:this.checked})" /> 随 Antigravity 自动休眠</label></div>
+    <div class="row"><label><input id="autostart" type="checkbox" onchange="setAutostart(this.checked)" /> 随 Windows 开机自启</label></div>
+    <div class="row"><label><input id="dnd" type="checkbox" onchange="saveCfg({dnd_mode:this.checked})" /> 专注免打扰（半透明+静音）</label></div>
+    <div class="row"><label><input id="topGlobal" type="checkbox" onchange="saveCfg({always_on_top_global:this.checked})" /> 全局常驻置顶</label></div>
+    <div class="row"><label><input id="sndOn" type="checkbox" onchange="saveCfg({sound_enabled:this.checked})" /> 开启轻柔互动音效</label></div>
+  </div>
+
+  <script>
+    function fmtTok(n) { return n >= 1e6 ? (n/1e6).toFixed(2)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'K' : String(n||0); }
+    function updLbl(id, txt) { document.getElementById(id).textContent = txt; }
+    function toast(msg) { const el = document.getElementById('toast'); el.textContent = msg; setTimeout(() => { if (el.textContent === msg) el.textContent = ''; }, 2400); }
+    async function post(url) { await fetch(url, { method: 'POST' }); toast('已发送指令～'); setTimeout(refresh, 450); }
+    async function setAutostart(enabled) { const r = await fetch('/api/autostart', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({enabled}) }); const j = await r.json(); toast(j.enabled ? '已开启开机自启' : '已关闭开机自启'); }
+    async function saveCfg(patch) { await fetch('/api/config', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(patch) }); toast('设置已同步'); }
+    async function feed(fid) { await fetch('/api/feed', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({food_id:fid}) }); toast('投喂啦！看右上角星月吃点心～'); setTimeout(refresh, 1300); }
+    async function todoOp(payload) { await fetch('/api/todos', { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) }); refresh(); }
+    function addTodo() { const el = document.getElementById('todoText'); const t = el.value.trim(); if (!t) return; el.value=''; todoOp({action:'add', text:t}); }
+
+    let initialized = false;
+    async function refresh() {
+      try {
+        const res = await fetch('/api/status');
+        const data = await res.json();
+        const badge = document.getElementById('runBadge');
+        badge.className = data.proc?.running ? 'badge' : 'badge off';
+        badge.textContent = data.proc?.running ? ('● 运行中 (PID '+data.proc.pid+')') : '○ 未运行';
+
+        const ps = data.petState || {};
+        document.getElementById('bondLv').textContent = `Lv.${ps.level||1} ${ps.title||'初遇星光'}`;
+        document.getElementById('expFill').style.width = Math.max(4, Math.round((ps.progress||0)*100)) + '%';
+        document.getElementById('bondStats').textContent = `好感 ${ps.exp||0} · 摸头 ${ps.pats||0} · 投喂 ${ps.feeds||0} · 陪伴 ${ps.turns_accompanied||0} 轮`;
+
+        const todos = data.todos || [];
+        document.getElementById('todoList').innerHTML = todos.length
+          ? todos.slice(0, 12).map((t) => `<div class="todo-row"><span class="${t.done?'done':''}" onclick="todoOp({action:'toggle',id:'${t.id}'})">${t.done?'☑':'☐'} ${t.text.replace(/</g,'&lt;')}</span><button class="todo-del" onclick="todoOp({action:'delete',id:'${t.id}'})">✕</button></div>`).join('')
+          : '<div style="font-size:11px;color:#8D81B0;text-align:center;padding:8px 0;">暂时没有待办哦～</div>';
+
+        document.getElementById('todayDate').textContent = data.today?.date || '';
+        document.getElementById('todayTotal').textContent = fmtTok(data.today?.total || 0);
+        document.getElementById('todayTurns').textContent = (data.today?.turns || 0) + ' 轮';
+        document.getElementById('todayCost').textContent = '$' + Number(data.today?.cost_usd || 0).toFixed(2);
+        document.getElementById('todaySaved').textContent = '$' + Number(data.today?.saved_usd || 0).toFixed(2);
+
+        const hist = data.history || [];
+        const maxT = Math.max(1, ...hist.map((h) => h.total || 0));
+        document.getElementById('histBars').innerHTML = hist.map((h) => `<div class="bar-col" title="${h.date}: ${fmtTok(h.total)}"><div class="bar" style="height:${Math.max(5, Math.round(((h.total||0)/maxT)*100))}%"></div><div class="bar-lbl">${h.label}</div></div>`).join('');
+
+        if (!initialized && data.cfg) {
+          initialized = true;
+          const c = data.cfg;
+          document.getElementById('anchorMode').value = c.anchor_mode || 'composer_top_right';
+          document.getElementById('bubbleSide').value = c.bubble_side || 'auto';
+          document.getElementById('quoteTopic').value = c.quote_topic || 'all';
+          document.getElementById('scale').value = c.scale ?? 0.95;
+          updLbl('scaleVal', Number(c.scale ?? 0.95).toFixed(2)+'x');
+          document.getElementById('vol').value = c.sound_volume ?? 0.28;
+          updLbl('volVal', Math.round((c.sound_volume ?? 0.28)*100)+'%');
+          document.getElementById('budgetM').value = Math.round((c.daily_token_budget ?? 30000000)/1e6);
+          document.getElementById('idleStandSec').value = String(c.idle_stand_after_sec ?? 300);
+          document.getElementById('preferSeated').checked = c.prefer_seated !== false;
+          document.getElementById('autoLaunch').checked = c.auto_launch_with_antigravity !== false;
+          document.getElementById('starAura').checked = c.star_aura !== false;
+          document.getElementById('breakRem').checked = c.break_reminder !== false;
+          document.getElementById('notifyDone').checked = c.notify_on_complete !== false;
+          document.getElementById('autoExit').checked = c.auto_exit_with_antigravity !== false;
+          document.getElementById('autostart').checked = Boolean(data.autostart);
+          const ba = Number(c.bubble_alpha ?? 0.94);
+          document.getElementById('bubbleAlpha').value = ba < 0.86 ? '0.78' : (ba > 0.96 ? '0.99' : '0.94');
+          document.getElementById('dnd').checked = Boolean(c.dnd_mode);
+          document.getElementById('topGlobal').checked = Boolean(c.always_on_top_global);
+          document.getElementById('sndOn').checked = Boolean(c.sound_enabled);
+        }
+      } catch {}
+    }
+    refresh();
+    setInterval(refresh, 2500);
+  </script>
+</body>
+</html>

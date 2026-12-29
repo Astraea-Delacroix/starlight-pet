@@ -1,0 +1,36 @@
+# Python bytecode / cache
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Runtime / local scratch files
+*.log
+*.pid
+*.tmp
+scratch/
+dist/
+build/
+*.zip
+
+# User data & secrets (never commit)
+.env
+.env.*
+config.local.json
+pet_state.json
+todos.json
+ledger.json
+live_hook_state.json
+
+# OS / IDE junk
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

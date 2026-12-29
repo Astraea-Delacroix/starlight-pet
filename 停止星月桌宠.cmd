@@ -1,0 +1,3 @@
+@echo off
+chcp 65001 >nul
+powershell.exe -NoProfile -Command "$cfgPath = Join-Path $env:USERPROFILE '.starlight-pet\config.json'; if (Test-Path $cfgPath) { $c = Get-Content $cfgPath -Raw -Encoding UTF8 | ConvertFrom-Json; $c.manual_stopped = $true; $c | ConvertTo-Json -Depth 4 | Set-Content $cfgPath -Encoding UTF8 }; $pidPath = Join-Path $env:USERPROFILE '.starlight-pet\pet.pid'; if (Test-Path $pidPath) { $p = (Get-Content $pidPath -Raw).Trim(); if ($p -match '^\d+$') { Stop-Process -Id ([int]$p) -Force -ErrorAction SilentlyContinue }; Remove-Item $pidPath -Force -ErrorAction SilentlyContinue }"
